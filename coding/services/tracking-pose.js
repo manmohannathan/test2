@@ -3,7 +3,7 @@
 // matrices introduces scale/shear, and then filtering again adds visible lag.
 // Refit a rigid pose to the detailed tracking observations before rendering.
 // tracking-stability.js owns visual filtering. Camera projection stays unchanged.
-import { improveTrackingResolution, assessPose } from './tracking-quality.js';
+import { improveTrackingResolution, assessPose } from './tracking-quality.js?v=free-rotation-20261203';
 import { refineRigidPose } from './rigid-pose.js';
 
 export function installTrackingPose(mind, THREE, clock = () => performance.now()) {
@@ -17,14 +17,19 @@ export function installTrackingPose(mind, THREE, clock = () => performance.now()
   const originalTrack = controller._trackAndUpdate;
   improveTrackingResolution(controller);
   const qualities = new Map();
+  const renderPoses = new Map();
   async function trackAndUpdate(input, transform, index) {
     const observations = controller.tracker.track(input, transform, index);
-    const estimated = observations.worldCoords.length < 8 ? null :
+    const estimated = observations.worldCoords.length < 4 ? null :
       await controller._workerTrackUpdate(transform, observations);
     const refined = refineRigidPose(THREE, estimated, observations, controller.markerDimensions[index], controller.projectionTransform);
     const quality = assessPose(refined, observations, controller.markerDimensions[index], controller.projectionTransform);
     qualities.set(index, quality);
-    return quality.valid ? refined : null;
+    if(quality.valid)renderPoses.set(index,refined);else renderPoses.delete(index);
+    // The tracker must keep its own estimate for the next image search. Forcing
+    // a corrected render pose back into tracking can lose oblique views when a
+    // phone's actual intrinsics differ from MindAR's assumed camera projection.
+    return quality.valid ? estimated : null;
   }
   controller._trackAndUpdate = trackAndUpdate;
   const samples = new Map();
@@ -38,7 +43,7 @@ export function installTrackingPose(mind, THREE, clock = () => performance.now()
       let valid = !!(event.worldMatrix && state?.isTracking && state.currentModelViewTransform);
       let matrix;
       if (valid) {
-        matrix = controller._glModelViewMatrix(state.currentModelViewTransform, event.targetIndex);
+        matrix = controller._glModelViewMatrix(renderPoses.get(event.targetIndex) || state.currentModelViewTransform, event.targetIndex);
         valid = matrix?.length === 16 && matrix.every(Number.isFinite);
         if (valid) {
           rigid.fromArray(matrix);
@@ -66,7 +71,7 @@ export function installTrackingPose(mind, THREE, clock = () => performance.now()
     dispose() {
       if (controller.onUpdate === onUpdate) controller.onUpdate = original;
       if (controller._trackAndUpdate === trackAndUpdate) controller._trackAndUpdate = originalTrack;
-      samples.clear();qualities.clear();
+      samples.clear();qualities.clear();renderPoses.clear();
     }
   };
 }

@@ -1,0 +1,46 @@
+/* Small scrollable cards keep the model in view. Field notes are non-modal. */
+dialog,#more-dialog,#floor-gallery-panel{
+  position:fixed;inset:auto 12px 12px auto;margin:0;
+  width:min(440px,calc(100vw - 24px));max-width:calc(100vw - 24px);
+  height:auto;max-height:46vh;max-height:46dvh;
+  padding:0 16px 16px;border:1px solid #705785;border-radius:18px;
+  overflow:auto;overscroll-behavior:contain;box-shadow:0 12px 38px #0007;
+}
+#floor-gallery-panel{z-index:35;height:40vh;height:40dvh;max-height:380px;background:#19151f;}
+dialog::backdrop{background:#08051033;backdrop-filter:none;}
+.floor-gallery-header,.panel-heading{
+  position:sticky;top:0;z-index:3;background:#19151f;
+  margin:0 0 12px;padding:8px 0;gap:12px;border-bottom:1px solid #584267;
+}
+.floor-gallery-header h2,.panel-heading h2,#dialog-title{font-size:20px;line-height:1.3;margin:0;letter-spacing:-.02em;}
+.panel-heading .eyebrow{font-size:10px;}
+.floor-gallery-header button,.panel-heading button{min-width:44px;min-height:44px;padding:4px;font-size:23px;flex-shrink:0;}
+dialog p,dialog li,#floor-gallery-panel .floor-gallery-about p{font-size:14px;line-height:1.6;}
+dialog h3,.museum-section h3,dialog summary{font-size:18px;line-height:1.4;}
+dialog summary{min-height:44px;padding:8px 0;}
+.compact-floor-directory{margin-bottom:12px;border-bottom:1px solid #584267;}
+.compact-floor-directory .content-source{font-size:12px;}
+#floor-directory{max-height:none;gap:7px;margin-top:10px;overflow:visible;}
+.directory-floor{grid-template-columns:54px 1fr;gap:8px;padding:10px;}
+.floor-gallery-about{padding-top:12px;margin-top:12px;}
+.floor-gallery-header{padding-top:8px;}
+.floor-facilities{font-size:14px;gap:5px;}
+.museum-lead{font-size:18px;line-height:1.5;margin:12px 0;}
+.museum-sections{gap:16px;}
+.marker-grid,.stamps{gap:10px;}
+.stamp{padding:12px;}
+.stamp h3{font-size:18px;}
+#dialog-title{margin-bottom:14px;}
+#more-dialog label{margin-top:12px;}
+.mf-view-options{margin-top:12px;}
+.mf-context{padding-top:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom));}
+#mf-selection{font-size:20px;}
+@media(max-width:640px){
+  dialog,#more-dialog,#floor-gallery-panel{right:10px;bottom:calc(10px + env(safe-area-inset-bottom));width:calc(100vw - 20px);max-width:440px;border-radius:16px;padding-inline:12px;}
+  #floor-gallery-panel{height:40dvh;max-height:380px;}
+  .floor-gallery-header h2{font-size:20px;}
+}
+@media(max-height:500px){
+  dialog,#more-dialog,#floor-gallery-panel{width:min(390px,46vw);max-height:calc(100dvh - 24px);}
+  #floor-gallery-panel{height:calc(100dvh - 24px);}
+}

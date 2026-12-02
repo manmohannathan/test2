@@ -1,4 +1,4 @@
-import { TRACKING as config } from '../config/tracking.js?v=placement-20261203';
+import { TRACKING as config } from '../config/tracking.js?v=free-rotation-20261203';
 
 // MindAR owns the raw anchor and projection. Only the visible model pose is filtered.
 // Never change camera FOV, marker rotation, or the model's ground-plane offset here.

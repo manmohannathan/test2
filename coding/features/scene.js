@@ -1,5 +1,6 @@
 import { clockFeedback } from './clock-state.js';
 import { tabletopScale } from './tabletop-placement.js';
+import { createFreeRotation } from './free-rotation.js';
 import { surrenderFeedback } from './surrender-state.js';
 import { liscFeedback,setLiscZone } from './lisc-state.js';
 import { roomState,setRoomValue,roomFeedback } from './umskal-study-state.js';
@@ -10,6 +11,7 @@ import { createInteractionEffects } from './interaction-effects.js';
 import { loadGLTF } from '../../libs/loader.js';
 export function createScene({THREE,$,getSession,getActive,getSelection,reducedMotion,refresh,openPoint,openRoom,stepFloor,autoNarrate,getLanguage}) {
 const effects=createInteractionEffects({THREE,reducedMotion});
+const orbit=createFreeRotation(THREE);
 
 function highlight(entry, index) {
   if (!entry?.model) return;
@@ -207,14 +209,14 @@ function updateScene(s, now) {
   const raking=getActive()?.target.id==='surrenderpoint'&&getActive()?.fx?.mode==='inspect'&&getActive()?.fx?.selected===1;
   s.scene.children.forEach(n=>{if(n.isHemisphereLight)n.intensity=raking?.26:.9;if(n.isDirectionalLight)n.intensity=raking?.25:.85});
   s.scene.updateMatrixWorld(true);
-  if(s.mode==='preview'&&getActive()?.floorFocus){
+  if(s.mode==='preview'&&!s.manualOrbit&&getActive()?.floorFocus){
     const e=getActive(),focus=e.focusLocal.clone();focus.x-=e.focusSize.x*.55;
     const target=e.normalized.localToWorld(focus),scale=e.normalized.getWorldScale(new THREE.Vector3()).x;
     const size=e.focusSize.clone().multiplyScalar(scale/e.zoom),tangent=Math.tan(THREE.MathUtils.degToRad(s.camera.fov/2));
     const distance=Math.max(size.y*.75/tangent,size.x*1.8/tangent/s.camera.aspect)+size.z;
     if(e.fx?.mode==='floors'&&e.fx.selected>=0){const z=e.focusSize,room=e.fx.slabs[e.fx.selected];target.copy(e.normalized.localToWorld(room.position.clone().add(new THREE.Vector3(0,z.y/13,0))));const d=Math.max(z.x*2.1,z.z*2.2)*scale/e.zoom/Math.max(.65,s.camera.aspect);s.camera.position.lerp(new THREE.Vector3(target.x,target.y+d*.8,target.z+d*1.1),reducedMotion.matches?1:.15);s.camera.lookAt(target);}else{s.camera.position.set(target.x,target.y+size.y*.55,target.z+distance);s.camera.lookAt(target);}
   }
-  if(s.mode==='preview'&&getActive()?.fx?.mode==='inspect'){
+  if(s.mode==='preview'&&!s.manualOrbit&&getActive()?.fx?.mode==='inspect'){
     const e=getActive(),part=e.parts[e.fx.selected],box=new THREE.Box3();part.meshes.forEach(m=>box.expandByObject(m));
     if(e.target.id==='labuanclocktower'&&e.fx.selected===1)box.union(part.bounds.clone().applyMatrix4(e.normalized.matrixWorld));
     if(part.focusBounds)box.copy(part.focusBounds).applyMatrix4(e.normalized.matrixWorld);
@@ -307,7 +309,7 @@ function zoom(value) {
   if (!Number.isFinite(value)) return;
   const limits = VIEWER_ZOOM[getActive().target.id] || {min:.55,max:2.3};
   getActive().zoom = Math.min(limits.max, Math.max(limits.min, value));
-  getActive().user.scale.setScalar(getActive().zoom);
+  orbit.rescale(getActive(),getActive().zoom);
   const readout = $('zoom-level');
   if (readout) readout.textContent = getActive().zoom.toFixed(1) + 'Ã—';
 }
@@ -315,20 +317,20 @@ function zoom(value) {
 function attachGestures(s) {
   const surface = s.renderer.domElement,
     pointers = new Map();
-  let lastDistance = 0, tap = null, swipe = null, manipulation=null;
+  let lastDistance = 0, lastAngle = null, tap = null, manipulation=null;
   const raycaster = new THREE.Raycaster();
   const rendered=node=>{for(let n=node;n;n=n.parent)if(!n.visible)return false;return true;};
   const surrenderHits=entry=>entry.target.id!=='surrenderpoint'||!entry.fx?.remembrance?.visible?[]:raycaster.intersectObjects(entry.fx.remembranceGroups.filter(g=>g.visible),true).filter(h=>rendered(h.object)&&h.object.userData.surrenderControl!==undefined);
   const liscHits=entry=>!['lisc','labuanclocktower'].includes(entry.target.id)?[]:raycaster.intersectObjects([entry.fx?.interior?.visible?entry.fx.interior:null,entry.fx?.water?.visible?entry.fx.water:null,entry.fx?.walk?.visible?entry.fx.visitor:null].filter(Boolean),true).filter(h=>h.object.userData.liscControl!==undefined||h.object.userData.liscZone!==undefined);
 
-  surface.tabIndex=0;surface.setAttribute('aria-label','Interactive landmark. Left and right arrow keys rotate; plus and minus zoom. Use More for feature selection and manipulation.');
+  surface.tabIndex=0;surface.setAttribute('aria-label','Interactive landmark. Drag in any direction to rotate. Pinch to zoom and twist two fingers to roll. Arrow keys rotate; plus and minus zoom.');
   surface.addEventListener('keydown',e=>{
     if(!getActive()?.user||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','=','-'].includes(e.key))return;
     e.preventDefault();
-    if(e.key==='ArrowLeft'||e.key==='ArrowRight')getActive().user.rotation.y+=(e.key==='ArrowLeft'?-1:1)*.12;
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight')orbit.turn(getActive(),s,[0,1,0],(e.key==='ArrowLeft'?-1:1)*.12);
     else if(e.key==='+'||e.key==='=')zoom(getActive().zoom*1.15);
     else if(e.key==='-')zoom(getActive().zoom/1.15);
-    else if(getActive().fx?.mode==='floors')stepFloor(e.key==='ArrowUp'?1:-1);
+    else orbit.turn(getActive(),s,[1,0,0],(e.key==='ArrowUp'?-1:1)*.12);
   });
   const point = e => ({
     x: e.clientX,
@@ -338,14 +340,15 @@ function attachGestures(s) {
     const a = [...pointers.values()];
     return a.length < 2 ? 0 : Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
   };
+  const angle=()=>{const a=[...pointers.values()];return a.length<2?null:Math.atan2(a[1].y-a[0].y,a[1].x-a[0].x);};
   surface.addEventListener('pointerdown', e => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (!getActive()?.user || s.mode === 'ar' && !getActive().tracked) return;
     surface.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, point(e));
     tap = pointers.size === 1 ? { x:e.clientX, y:e.clientY, id:e.pointerId, entry:getActive() } : null;
-    swipe=pointers.size===1?{x:e.clientX,y:e.clientY,id:e.pointerId}:null;
     lastDistance = distance();
+    lastAngle=angle();
     manipulation=null;
     const entry=getActive();
     if(pointers.size===1&&entry.fx?.mode){
@@ -353,7 +356,12 @@ function attachGestures(s) {
       const study=entry.fx.mode==='floors';const hits=study?raycaster.intersectObject(entry.fx.slabs[entry.fx.selected],true):raycaster.intersectObject(entry.model,true);
       const hit=[...hits.filter(h=>rendered(h.object)),...liscHits(entry),...surrenderHits(entry)].sort((a,b)=>a.distance-b.distance)[0];let selectedHit=study?!!hit:hit&&(entry.parts[entry.fx.selected]?.meshes.includes(hit.object)||hit.object.userData.liscControl!==undefined);
       if(entry.target.id==='surrenderpoint')selectedHit=!!hit&&(entry.parts[entry.fx.selected].meshes.includes(hit.object)||hit.object.userData.surrenderControl!==undefined);
-      if(selectedHit){const action=study?hit?.object.userData.actionRoom:undefined;manipulation={x:e.clientX,y:e.clientY,start:action===undefined?entry.fx.amount:roomState(entry.fx.selected+1,action).value,id:e.pointerId,action};if(action!==undefined)swipe=null;}
+      // Only explicit small handles/props consume a drag. The selected room or
+      // building surface itself remains freely rotatable in every direction.
+      const action=study?hit?.object.userData.actionRoom:undefined;
+      const copiedSurface=hit&&entry.fx.remembranceCopies?.[entry.fx.selected]===hit.object.parent;
+      const handle=hit&&!copiedSurface&&(action!==undefined||hit.object.userData.liscControl!==undefined||hit.object.userData.surrenderControl!==undefined);
+      if(selectedHit&&handle)manipulation={x:e.clientX,y:e.clientY,start:action===undefined?entry.fx.amount:roomState(entry.fx.selected+1,action).value,id:e.pointerId,action};
     }
   });
   surface.addEventListener('pointermove', e => {
@@ -362,26 +370,28 @@ function attachGestures(s) {
     const prev = pointers.get(e.pointerId);
     pointers.set(e.pointerId, point(e));
     if (pointers.size >= 2) {
-      manipulation=null;swipe=null;
+      manipulation=null;
       const d = distance();
       if (lastDistance > 0) zoom(getActive().zoom * d / lastDistance);
+      const a=angle();
+      if(lastAngle!==null&&a!==null)orbit.turn(getActive(),s,[0,0,1],-Math.atan2(Math.sin(a-lastAngle),Math.cos(a-lastAngle)));
+      lastAngle=a;
       lastDistance = d;
     } else if(manipulation&&manipulation.id===e.pointerId){
       const entry=getActive(),dx=e.clientX-manipulation.x,dy=e.clientY-manipulation.y;
       const horizontal=(['lisc','labuanclocktower'].includes(entry.target.id)&&entry.fx.selected===2)||entry.target.floorDiscovery||entry.target.id==='surrenderpoint'&&entry.fx.selected!==2||entry.target.id==='labuanclocktower'&&entry.fx.selected===0;
-      if(manipulation.action!==undefined){setRoomValue(entry.fx.selected+1,manipulation.action,manipulation.start+dx/160);$('mf-caption').textContent=roomFeedback(entry.fx.selected+1,manipulation.action);}else if(!(entry.target.floorDiscovery&&Math.abs(dy)>Math.abs(dx)*1.2))effects.manipulate(entry,manipulation.start+(entry.target.id==='surrenderpoint'&&entry.fx.selected===2?dy:horizontal?dx:-dy)/220);
+      if(manipulation.action!==undefined){setRoomValue(entry.fx.selected+1,manipulation.action,manipulation.start+dx/160);$('mf-caption').textContent=roomFeedback(entry.fx.selected+1,manipulation.action);}else effects.manipulate(entry,manipulation.start+(entry.target.id==='surrenderpoint'&&entry.fx.selected===2?dy:horizontal?dx:-dy)/220);
     } else {
-      const vertical=swipe&&getActive().fx?.mode==='floors'&&Math.abs(e.clientY-swipe.y)>Math.abs(e.clientX-swipe.x);
-      if(!vertical)getActive().user.rotation.y+=(e.clientX-prev.x)*.009;
+      orbit.drag(getActive(),s,prev,point(e),surface.getBoundingClientRect());
     }
   });
   const release = e => {
-    tap=null; swipe=null; manipulation=null; pointers.delete(e.pointerId);
+    tap=null; manipulation=null; pointers.delete(e.pointerId);
     lastDistance = distance();
+    lastAngle=angle();
   };
   surface.addEventListener('pointerup', e => {
     const entry=getActive();
-    if(swipe&&entry?.fx?.mode==='floors'&&swipe.id===e.pointerId){const dy=e.clientY-swipe.y,dx=e.clientX-swipe.x;if(Math.abs(dy)>35&&Math.abs(dy)>Math.abs(dx)*1.2){stepFloor(dy<0?1:-1);release(e);return;}}
     if (!entry?.history?.active && tap && tap.id===e.pointerId && tap.entry===entry && !entry.animating && (s.mode==='preview'||entry.tracked)) {
       const rect=surface.getBoundingClientRect();
       raycaster.setFromCamera(new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2),s.camera);
@@ -394,6 +404,10 @@ function attachGestures(s) {
         if(extra&&(!surfaceHit||extra.distance<surfaceHit.distance+.001)){
           if(extra.object.userData.liscZone!==undefined)setLiscZone(extra.object.userData.liscZone);
           else effects.manipulate(entry,entry.fx.selected===2?(entry.fx.amount>=.95?0:Math.min(1,Math.round(entry.fx.amount*2+1)/2)):entry.fx.amount>.75?.2:.85);
+          release(e);return;
+        }
+        if(surfaceHit&&entry.parts[entry.fx.selected]?.meshes.includes(surfaceHit.object)&&entry.fx.selected<2){
+          effects.manipulate(entry,entry.target.id==='labuanclocktower'&&entry.fx.selected===0?(entry.fx.amount+.125)%1:entry.fx.amount>.5?0:1);
           release(e);return;
         }
       }
@@ -430,8 +444,9 @@ function attachGestures(s) {
   });
   // Model getSelection() is handled by explicit landmark buttons, so a drag never opens a card.
   s.clearPointers = () => {
-    tap=null; swipe=null; manipulation=null; pointers.clear();
+    tap=null; manipulation=null; pointers.clear();
     lastDistance = 0;
+    lastAngle=null;
   };
 }
 
@@ -453,10 +468,12 @@ function resize(s) {
 
 function setEffect(mode,data){
   const e=getActive();if(!e)return;effects.setMode(e,mode,{...data,viewMode:getSession()?.mode});
+  if(getSession())getSession().manualOrbit=false;
   if(mode==='inspect')highlight(e,data?.index??0);
   refresh();
 }
-function clearEffect(){for(const e of getSession()?.entries||[]){effects.reset(e);highlight(e,-1);if(e.floorFocus)e.floorFocus=false;}refresh();}
+function clearEffect(){if(getSession())getSession().manualOrbit=false;for(const e of getSession()?.entries||[]){effects.reset(e);highlight(e,-1);if(e.floorFocus)e.floorFocus=false;}refresh();}
 function manipulate(value){effects.manipulate(getActive(),value)}
-return {manipulate,disposeModel,prepareModel,reveal,highlight,updateScene,zoom,attachGestures,resize,setEffect,clearEffect};
+function rotate(){if(getActive()?.user)orbit.turn(getActive(),getSession(),[0,1,0],Math.PI/8);}
+return {rotate,manipulate,disposeModel,prepareModel,reveal,highlight,updateScene,zoom,attachGestures,resize,setEffect,clearEffect};
 }

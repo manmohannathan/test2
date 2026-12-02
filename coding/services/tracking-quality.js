@@ -16,12 +16,12 @@ export function improveTrackingResolution(controller) {
   }
 }
 
-// Reject poses supported only by a small/repeated patch of a marker. A fit to
-// clustered points can look convincing locally while tipping the whole building.
+// Follow MindAR's four-point acceptance. At oblique angles fewer features can
+// remain visible; coverage and residuals are diagnostics, not acquisition gates.
 export function assessPose(transform, observations, dimensions, projection) {
   const world = observations?.worldCoords || [], screen = observations?.screenCoords || [];
   const fail = reason => ({valid:false, reason, points:world.length});
-  if (!transform || world.length < 8 || world.length !== screen.length) return fail('features');
+  if (!transform || world.length < 4 || world.length !== screen.length) return fail('features');
   if (transform.length !== 3 || transform.some(r => r.length !== 4 || !r.every(Number.isFinite))) return fail('matrix');
   const errors=[], xs=[], ys=[];
   for (let i=0;i<world.length;i++) {
@@ -34,14 +34,13 @@ export function assessPose(transform, observations, dimensions, projection) {
     if(error<=4){xs.push(p.x/dimensions[0]);ys.push(p.y/dimensions[1]);}
   }
   errors.sort((a,b)=>a-b);
-  if(xs.length<8 || xs.length/world.length<.75) return fail('fit');
+  if(!xs.length)return {valid:true,points:world.length,inliers:0,rms:Math.sqrt(errors.reduce((sum,e)=>sum+e*e,0)/errors.length)};
   const spanX=Math.max(...xs)-Math.min(...xs),spanY=Math.max(...ys)-Math.min(...ys);
   const mx=xs.reduce((a,b)=>a+b,0)/xs.length,my=ys.reduce((a,b)=>a+b,0)/ys.length;
   let xx=0,yy=0,xy=0;
   xs.forEach((x,i)=>{const dx=x-mx,dy=ys[i]-my;xx+=dx*dx;yy+=dy*dy;xy+=dx*dy;});
-  // The covariance determinant also rejects points that span a diagonal line.
+  // Keep coverage diagnostics without rejecting foreshortened target views.
   const area=(xx*yy-xy*xy)/(xs.length*xs.length);
-  if(spanX<.3 || spanY<.3 || area<.00012) return fail('coverage');
-  return {valid:true, points:world.length, inliers:xs.length, spanX, spanY,
+  return {valid:true, points:world.length, inliers:xs.length, spanX, spanY, coverageArea:area,
     rms:Math.sqrt(errors.reduce((sum,e)=>sum+e*e,0)/errors.length)};
 }

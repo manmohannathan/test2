@@ -1,17 +1,17 @@
 import { renderFloorDirectory } from './features/floor-directory.js';
 import './content/complete-copy.js';
-import { createStableAnchor, framingHint } from './features/tracking-stability.js?v=placement-20261203';
-import { installTrackingPose } from './services/tracking-pose.js?v=placement-20261203';
+import { createStableAnchor, framingHint } from './features/tracking-stability.js?v=free-rotation-20261203';
+import { installTrackingPose } from './services/tracking-pose.js?v=free-rotation-20261203';
 import { resetTabletop } from './features/tabletop-placement.js';
-import { TRACKING } from './config/tracking.js?v=placement-20261203';
+import { TRACKING } from './config/tracking.js?v=free-rotation-20261203';
 import { renderMuseum } from './features/museum-board.js';
-import { createFloorDiscovery } from './features/floor-discovery.js';
-import { createScene } from './features/scene.js?v=placement-20261203';
+import { createFloorDiscovery } from './features/floor-discovery.js?v=free-rotation-20261203';
+import { createScene } from './features/scene.js?v=free-rotation-20261203';
 import { createNarration } from './features/narration.js';
 import { createStoryVideo } from './features/landmark-videos.js';
 import { combineTargets } from './services/markers.js';
 import { createCameraService } from './services/camera.js';
-import { TARGETS } from './content/landmarks.js?v=placement-20261203';
+import { TARGETS } from './content/landmarks.js?v=free-rotation-20261203';
 import { UI } from './content/translations.js';
 import { STORAGE_KEY, sanitizeProgress } from './services/progress.js';
 const THREE=window.MINDAR?.IMAGE?.THREE;
@@ -52,13 +52,8 @@ function refresh(){
  $('mf-read').hidden=!selected;$('mf-whole').hidden=!selected;
  $('mf-selection').textContent=selected?(floors?word('Floor ','Aras ')+(selection+1)+' / 13':text(active.target.points[selection].title)):word('Touch the architecture','Sentuh seni bina');
  $('mf-caption').textContent=!visible?word('Bring the marker into view.','Halakan kamera pada penanda.'):selected?(floors?word(`${active.target.points[selection].facilities.length} directory entries · open Field notes for full names`,`${active.target.points[selection].facilities.length} entri direktori · buka Nota lokasi untuk nama penuh`):word('Highlighted on the model.','Diserlahkan pada model.')):floors?word('Tap the tower. Pull a floor into view.','Ketik menara. Tarik aras untuk melihatnya.'):word('Tap a feature that catches your eye.','Ketik ciri yang menarik perhatian anda.');
- $('mf-hint').textContent=selected&&floors?word('Swipe vertically: floor · drag sideways: pull out','Leret menegak: aras · seret mendatar: tarik keluar'):word('Drag to rotate · pinch to zoom','Seret untuk putar · cubit untuk zum');
- if(selected&&!floors){const hints={labuanclocktower:selection===0?['Drag across the dial to turn the hands.','Seret pada muka jam untuk memutar jarum.']:selection===2?['Drag the visitor along the entrance path.','Seret pelawat sepanjang laluan masuk.']:['Drag vertically to separate the roof.','Seret menegak untuk mengasingkan bumbung.'],lisc:selection===0?['Drag upward to lift the canopy.','Seret ke atas untuk mengangkat bumbung.']:selection===1?['Drag upward to raise the fountain jets.','Seret ke atas untuk menaikkan pancutan air.']:['Drag sideways to guide the visitor along the promenade.','Seret mendatar untuk memandu pelawat di pesisir.'],surrenderpoint:selection===0?['Drag the gold guide sideways to trace the arch.','Seret panduan emas mendatar untuk mengikuti gerbang.']:selection===1?['Drag across the memorial to move the inspection light.','Seret pada tugu untuk menggerakkan cahaya pemeriksaan.']:['Drag down the tablet to move the reading guide.','Seret ke bawah pada tablet untuk menggerakkan panduan bacaan.']};const h=hints[active.target.id];if(h)$('mf-hint').textContent=word(...h);$('mf-caption').textContent=word('Touch the selected feature to manipulate it. Drag elsewhere to rotate.','Sentuh ciri dipilih untuk mengubahnya. Seret di tempat lain untuk memutar.');}
- $('landmark-select').hidden=$('landmark-select-label').hidden=session?.mode!=='preview';
- if($('landmark-select').options.length!==TARGETS.length){$('landmark-select').replaceChildren(...TARGETS.map(target=>new Option(target.name,target.id)));}
- $('landmark-select').value=active?.target.id||'';
- $('directory-search').hidden=!floors;$('floor-directory').hidden=!floors;$('feature-select').hidden=floors;$('feature-select-label').hidden=floors;renderDirectory();
- if(selected&&floors)$('mf-hint').textContent=word('Drag a gold prop to experiment. Tap a room name for its animated story. Swipe vertically to change floors.','Seret objek emas untuk mencuba. Ketik nama bilik untuk cerita animasi. Leret menegak untuk menukar aras.');
+ $('mf-hint').textContent=word('Drag any direction · pinch to zoom · twist to roll','Seret semua arah · cubit untuk zum · putar dua jari');
+ if(selected) $('mf-caption').textContent=floors?word('Drag a gold prop to experiment. Turn the room by dragging elsewhere. Choose another floor in More.','Seret objek emas untuk mencuba. Seret di tempat lain untuk memutar bilik. Pilih aras lain dalam Lagi.'):word('Tap the selected feature to interact. Drag to turn it freely.','Ketik ciri dipilih untuk berinteraksi. Seret untuk memutarnya.');
  $('interaction-label').textContent=active?.target.id==='lisc'&&selection===1?word('Water jet height','Ketinggian pancutan air'):['lisc','labuanclocktower'].includes(active?.target.id)&&selection===2?word('Visitor position','Kedudukan pelawat'):active?.target.floorDiscovery?word('Pull-out amount','Tahap tarikan'):active?.target.id==='labuanclocktower'&&selection===0?word('Clock hand position','Kedudukan jarum jam'):active?.target.id==='surrenderpoint'?(selection===0?word('Position along the arch','Kedudukan sepanjang gerbang'):selection===1?word('Inspection light position','Kedudukan cahaya'):word('Reading guide position','Kedudukan panduan bacaan')):word('Separation amount','Tahap pemisahan');$('interaction-control').hidden=!selected;$('interaction-range').value=active?.fx?.amount??.25;
  const feature=$('feature-select');feature.replaceChildren(new Option(word('Choose a model feature','Pilih ciri model'),''));
  active?.target.points.forEach((p,i)=>feature.append(new Option(text(p.title),i)));feature.value=selection<0?'':String(selection);
@@ -80,6 +75,7 @@ function wholeModel(){
 }
 function openPoint(index){
  if(!active?.model||!active.target.points[index]||(session.mode==='ar'&&!active.tracked))return;
+ story.close(false);
  closeMore();pauseAudio();selection=index;
  setEffect(active.target.floorDiscovery?'floors':'inspect',{index});
  if(active.target.floorDiscovery)active.floorFocus=true;
@@ -257,7 +253,6 @@ async function start(mode, initialTarget = 'umslic') {
         anchor.onTargetFound = () => {
           if (session !== s) return;
           entry.tracked = true;
-          resetTabletop(entry);
           if (!active || !active.tracked) setActive(entry);
           if (entry.model && !entry.revealed) reveal(entry);
           autoNarrate(entry);
@@ -349,7 +344,7 @@ const {pauseAudio,updateAudio,toggleAudio,resetAudio}=createNarration({getActive
 // Sound is deliberately requested from the reading view in this edition.
 const autoNarrate=()=>{};
 const {stopStoryVideo,addStoryVideo}=createStoryVideo({$,t,text,pauseAudio});
-const {disposeModel,prepareModel,reveal,highlight,updateScene,zoom,attachGestures,resize,setEffect,clearEffect,manipulate}=createScene({THREE,$,getSession:()=>session,getActive:()=>active,getSelection:()=>selection,reducedMotion,refresh,openPoint,openRoom,stepFloor,autoNarrate,getLanguage:()=>language});
+const {rotate,disposeModel,prepareModel,reveal,highlight,updateScene,zoom,attachGestures,resize,setEffect,clearEffect,manipulate}=createScene({THREE,$,getSession:()=>session,getActive:()=>active,getSelection:()=>selection,reducedMotion,refresh,openPoint,openRoom,stepFloor,autoNarrate,getLanguage:()=>language});
 const cameraService=createCameraService();
 const story=createFloorDiscovery({stage:$('stage'),container:$('experience'),onSelect(index){closeMore();pauseAudio();stopStoryVideo();recordPoint(index);},onClose(){pauseAudio();stopStoryVideo();$('mf-read').focus({preventScroll:true});},onContent(panel){
  const extras=$('story-extras');extras.hidden=false;panel.append(extras);
@@ -360,7 +355,7 @@ const story=createFloorDiscovery({stage:$('stage'),container:$('experience'),onS
 
 $('mf-read').addEventListener('click',()=>story.open(selection));
 $('mf-whole').addEventListener('click',wholeModel);
-$('more-btn').addEventListener('click',()=>{$('room-search').value='';$('directory-result').textContent='';refresh();$('more-dialog').showModal();});
+$('more-btn').addEventListener('click',()=>{story.close(false);$('room-search').value='';$('directory-result').textContent='';refresh();$('more-dialog').showModal();});
 $('more-close').addEventListener('click',closeMore);
 $('mf-about').addEventListener('click',()=>openDialog('info'));
 $('start-ar').addEventListener('click',()=>start('ar'));
@@ -372,9 +367,9 @@ $('close-dialog').addEventListener('click',()=>$('journal-dialog').close());
 $('narrator-btn').addEventListener('click',()=>{stopStoryVideo();toggleAudio();});
 $('zoom-in').addEventListener('click',()=>zoom(active.zoom*1.15));
 $('zoom-out').addEventListener('click',()=>zoom(active.zoom/1.15));
-$('rotate-model').addEventListener('click',()=>{if(active?.user)active.user.rotation.y+=Math.PI/8;});
+$('rotate-model').addEventListener('click',rotate);
 $('interaction-range').addEventListener('input',e=>{if(active)manipulate(Number(e.target.value));});
-$('reset-view').addEventListener('click',()=>{wholeModel();if(session?.mode==='ar')resetTabletop(active);else{zoom(1);if(active?.user)active.user.rotation.set(0,-.3,0);}refresh();});
+$('reset-view').addEventListener('click',()=>{wholeModel();resetTabletop(active);if(session?.mode==='preview'&&active?.user)active.user.rotation.set(0,-.3,0);if(session){session.manualOrbit=false;resize(session);}refresh();});
 $('room-search').addEventListener('input',renderDirectory);
 $('feature-select').addEventListener('change',e=>{if(e.target.value!=='')openPoint(Number(e.target.value));});
 $('landmark-select').addEventListener('change',e=>{const entry=session?.entries.find(x=>x.target.id===e.target.value);if(entry)setActive(entry);});

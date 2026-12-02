@@ -1,16 +1,16 @@
 // App-level stabilisation for this bundled MindAR version.
 // Units for translation thresholds are marker widths, not metres or centimetres.
 export const TRACKING = {
-  acquireMs: 200,
-  acquireSamples: 4,
-  acquireWidths: .12,
-  acquireRadians: .12,
-  staleMs: 300,
+  acquireMs: 80,
+  acquireSamples: 2,
+  acquireWidths: .3,
+  acquireRadians: .35,
+  staleMs: 400,
   baseResponse: 12,
   motionResponse: 32,
-  jumpWidths: .3,
-  jumpRadians: .25,
-  confirmWidths: .16,
-  confirmRadians: .16,
+  jumpWidths: .65,
+  jumpRadians: .65,
+  confirmWidths: .3,
+  confirmRadians: .3,
   arPixelRatio: 1.5
 };

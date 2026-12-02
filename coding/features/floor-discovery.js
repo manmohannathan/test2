@@ -17,9 +17,9 @@ export function createFloorDiscovery({container,onSelect,onClose,onContent}){
   const head=el('header','floor-gallery-header'),title=el('h2','',floor?word(`Floor ${point.floor}`,`Aras ${point.floor}`):text(point.title));title.id='floor-gallery-title';
   const closeButton=el('button','quiet','×');closeButton.id='floor-gallery-close';closeButton.type='button';closeButton.setAttribute('aria-label',word('Close field notes','Tutup nota lokasi'));closeButton.onclick=close;head.append(title,closeButton);panel.append(head);
   if(floor){
-   panel.append(el('p','eyebrow',word('ON THE CAMPUS DIRECTORY','PADA DIREKTORI KAMPUS')));
+   const directory=el('details','compact-floor-directory');directory.append(el('summary','',word('Floor directory','Direktori aras')));
    const facilities=el('ul','floor-facilities');point.facilities.forEach(name=>facilities.append(el('li','',name)));panel.append(facilities);
-   panel.append(el('p','content-source',word('Names transcribed from the supplied directory photograph. Interior positions and layouts are schematic.','Nama disalin daripada foto direktori yang dibekalkan. Kedudukan dan susun atur dalaman ialah skema.')));
+   directory.append(facilities,el('p','content-source',word('Names transcribed from the supplied directory photograph. Interior positions and layouts are schematic.','Nama disalin daripada foto direktori yang dibekalkan. Kedudukan dan susun atur dalaman ialah skema.')));panel.append(directory);
   }
   if(floor){
    panel.append(el('p','eyebrow',word('EXPLORE WHAT THE NAMES MEAN','TEROKAI MAKSUD NAMA')));
@@ -46,11 +46,12 @@ export function createFloorDiscovery({container,onSelect,onClose,onContent}){
    panel.append(gallery);
    if(!floor){const about=el('article','floor-gallery-about');about.append(el('p','eyebrow',word('THE STORY OF THIS PLACE','KISAH TEMPAT INI')),el('p','',text(point.text)));if(state.target.id==='surrenderpoint')about.append(el('p','floor-gallery-sample',word('The project model depicts an earlier memorial design. The supplied notes discuss the memorial reopened in 2024.','Model projek menggambarkan reka bentuk terdahulu. Nota membincangkan tugu dibuka semula pada 2024.')));panel.append(about)}
   }
-  onContent?.(panel);panel.hidden=false;if(!panel.open)panel.showModal();
+  onContent?.(panel);panel.hidden=false;if(!panel.open)panel.show();
  }
  function change(delta){slide=(slide+delta+2)%2;const scroll=panel.scrollTop;draw();panel.scrollTop=scroll;panel.querySelector(delta>0?'[aria-label="Next scene"], [aria-label="Adegan seterusnya"]':'[aria-label="Previous scene"], [aria-label="Adegan sebelumnya"]')?.focus({preventScroll:true})}
  function open(index,room=0){if(!state?.visible||!state.target.points[index])return;selected=index;slide=Math.max(0,Math.min(state.target.points[index].facilities?.length-1||1,room));onSelect(index);draw();panel.scrollTop=0;panel.querySelector('#floor-gallery-close').focus({preventScroll:true})}
  function sync(next){const changeLanguage=state?.language!==next.language;if(state?.target?.id!==next.target?.id||!next.visible)close();state=next;if(changeLanguage&&selected>=0)draw()}
  panel.addEventListener('cancel',e=>{e.preventDefault();close()});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&panel.open&&!document.querySelector('dialog:modal')){e.preventDefault();close();}});
  return {sync,open,close,pause:()=>animation?.pause()};
 }
