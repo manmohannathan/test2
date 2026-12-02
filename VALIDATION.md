@@ -1,3 +1,7 @@
+# Map-ready update
+
+The latest tracking and A2 map checks are recorded in `docs/MAP-VALIDATION.md`. The report below describes the unchanged complete-prototype baseline.
+
 # Complete edition — validation record
 
 Checks used desktop Chrome. AR tests supplied synthetic marker video to the actual MindAR pipeline. Device-speech lifecycle checks used an instrumented speech service; they do not judge real voice quality. YouTube frames were intercepted for embed/lifecycle checks rather than streamed from the live service.

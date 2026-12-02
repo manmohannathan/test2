@@ -1,13 +1,13 @@
-# Labuan Legends AR — complete integrated prototype
+# Labuan Legends AR — map-ready prototype
 
 This package combines all four landmarks, camera AR and camera-free 3D preview. No PHP database, AI account, API key or build command is required. It preserves the supplied models and final markers.
 
 ## Open with XAMPP
 
-1. Extract `Labuan-Ar-Complete.zip` into your XAMPP `htdocs` folder.
-2. Confirm `htdocs/Labuan-Ar-Complete/index.html` exists. Avoid an extra nested folder with the same name.
+1. Extract `Labuan-Ar-Map-Ready.zip` into your XAMPP `htdocs` folder.
+2. Confirm `htdocs/Labuan-Ar-Map-Ready/index.html` exists. Avoid an extra nested folder with the same name.
 3. Start Apache in the XAMPP control panel.
-4. On that computer, open `http://localhost/Labuan-Ar-Complete/`.
+4. On that computer, open `http://localhost/Labuan-Ar-Map-Ready/`.
 5. Choose **Explore in 3D first**, then a landmark.
 
 Use Apache rather than double-clicking index.html. A phone's localhost refers to the phone, not your computer.
@@ -20,7 +20,11 @@ Open the published HTTPS address on the phone. Reload fully after replacing an o
 
 Phone camera access requires a supported browser, HTTPS and permission. If camera access is denied, the 3D preview remains available. The entry QR opens the website; the four target images anchor the AR content. They are different things.
 
-## Print the markers
+## Print the A2 tabletop map
+
+Use the separate `Labuan-A2-AR-Map` print pack. Its four 114 mm markers match this project and the supplied live URL. Read `docs/TABLETOP-MAP.md` before printing and `docs/MAP-VALIDATION.md` for test limits. The map PDF does not need to be uploaded to your website.
+
+## Print individual markers
 
 Open [Print markers](docs/PRINT-MARKERS.html) through the website and choose **Print all markers**. It uses the original pictures. Print at 100% on matte paper with the margins intact and place the marker flat under even lighting.
 
