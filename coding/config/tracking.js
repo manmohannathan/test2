@@ -2,6 +2,7 @@
 // Units for translation thresholds are marker widths, not metres or centimetres.
 export const TRACKING = {
   acquireMs: 140,
+  staleMs: 180,
   baseResponse: 12,
   motionResponse: 32,
   jumpWidths: .55,

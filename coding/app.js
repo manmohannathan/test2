@@ -1,6 +1,7 @@
 import { renderFloorDirectory } from './features/floor-directory.js';
 import './content/complete-copy.js';
 import { createStableAnchor, framingHint } from './features/tracking-stability.js';
+import { installTrackingPose } from './services/tracking-pose.js';
 import { TRACKING } from './config/tracking.js';
 import { renderMuseum } from './features/museum-board.js';
 import { createFloorDiscovery } from './features/floor-discovery.js';
@@ -130,6 +131,7 @@ function cleanup(s) {
   s.renderer?.setAnimationLoop(null);
   s.clearPointers?.();
   if (s.mind) {
+    s.poseSource?.dispose();
     s.mind.controller?.stopProcessVideo();
     s.mind.controller?.worker?.terminate?.();
     s.mind.video?.srcObject?.getTracks().forEach(track => track.stop());
@@ -290,7 +292,10 @@ async function start(mode, initialTarget = 'umslic') {
     attachGestures(s);
     s.renderer.setAnimationLoop(time => {
       if (session === s) {
-        for(const e of s.entries)e.stability?.tick(time,e.tracked);
+        for(let i=0;i<s.entries.length;i++){
+          const e=s.entries[i];
+          e.stability?.tick(time,e.tracked,s.poseSource?.sample(i));
+        }
         updateScene(s, time);
         if(mode==='ar'&&(!s.hintAt||time-s.hintAt>250)){
           s.hintAt=time;
@@ -316,7 +321,9 @@ async function start(mode, initialTarget = 'umslic') {
     if (mode === 'ar') {
       $('tracking-status').textContent = t('camera');
       await s.mind.start();
+      s.poseSource = installTrackingPose(s.mind, THREE);
       if (token !== generation) {
+        s.poseSource.dispose();
         s.mind.controller?.stopProcessVideo();
         s.mind.video?.srcObject?.getTracks().forEach(track => track.stop());
         return;

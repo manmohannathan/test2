@@ -10,8 +10,11 @@ export function createStableAnchor(THREE,scene,anchor) {
   const previousRaw=new THREE.Matrix4();
   let initialized=false,readyAt=0,last=0,pending=false,hasRaw=false,previousObject=null;
   function reset(){initialized=false;hasRaw=false;previousObject=null;pending=false;last=0;host.visible=false;}
-  function tick(now,tracked) {
+  function tick(now,tracked,sample) {
     if(!tracked||!anchor.group.visible){reset();return;}
+    // Image tracking cannot world-lock a lost target. Never display a camera-space
+    // frozen model while the phone moves or the detector stops producing poses.
+    if(sample && (!sample.valid || now-sample.at>config.staleMs)){reset();return;}
     const matrix=anchor.group.matrix;
     if(!matrix.elements.every(Number.isFinite)||Math.abs(matrix.determinant())<1e-12){reset();return;}
     matrix.decompose(rawP,rawQ,rawS);
