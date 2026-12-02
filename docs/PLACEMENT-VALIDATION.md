@@ -1,3 +1,5 @@
+> Historical release: superseded by FREE-ROTATION-READ-ME.md and docs/FREE-ROTATION-VALIDATION.md.
+
 # Placement validation — 3 December 2026
 
 ## Reproduced issue
