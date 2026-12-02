@@ -9,6 +9,8 @@ export const MEDIA = {
     },
     "tabletop": {
       "size": 0.9,
+      "footprint": 0.9,
+      "height": 0.9,
       "yawDegrees": 0
     },
     "videos": [
@@ -27,6 +29,8 @@ export const MEDIA = {
     },
     "tabletop": {
       "size": 0.9,
+      "footprint": 0.9,
+      "height": 0.9,
       "yawDegrees": 0
     },
     "videos": [
@@ -45,6 +49,8 @@ export const MEDIA = {
     },
     "tabletop": {
       "size": 0.9,
+      "footprint": 0.9,
+      "height": 0.9,
       "yawDegrees": 0
     },
     "videos": [
@@ -63,6 +69,8 @@ export const MEDIA = {
     },
     "tabletop": {
       "size": 0.9,
+      "footprint": 0.9,
+      "height": 0.9,
       "yawDegrees": 0
     },
     "videos": [

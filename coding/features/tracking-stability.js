@@ -1,4 +1,4 @@
-import { TRACKING as config } from '../config/tracking.js';
+import { TRACKING as config } from '../config/tracking.js?v=placement-20261203';
 
 // MindAR owns the raw anchor and projection. Only the visible model pose is filtered.
 // Never change camera FOV, marker rotation, or the model's ground-plane offset here.
@@ -8,8 +8,9 @@ export function createStableAnchor(THREE,scene,anchor) {
   const rawP=new THREE.Vector3(),rawQ=new THREE.Quaternion(),rawS=new THREE.Vector3();
   const pendingP=new THREE.Vector3(),pendingQ=new THREE.Quaternion();
   const previousRaw=new THREE.Matrix4();
-  let initialized=false,readyAt=0,last=0,pending=false,hasRaw=false,previousObject=null;
-  function reset(){initialized=false;hasRaw=false;previousObject=null;pending=false;last=0;host.visible=false;}
+  let initialized=false,readyAt=0,last=0,pending=false,hasRaw=false,previousObject=null,sequence=-1,acquired=0;
+  const acquireP=new THREE.Vector3(),acquireQ=new THREE.Quaternion();
+  function reset(){initialized=false;hasRaw=false;previousObject=null;pending=false;last=0;sequence=-1;acquired=0;host.visible=false;}
   function tick(now,tracked,sample) {
     if(!tracked||!anchor.group.visible){reset();return;}
     // Image tracking cannot world-lock a lost target. Never display a camera-space
@@ -20,8 +21,8 @@ export function createStableAnchor(THREE,scene,anchor) {
     matrix.decompose(rawP,rawQ,rawS);
     rawQ.normalize();
     if(rawS.x<=0||rawS.y<=0||rawS.z<=0){reset();return;}
-    const fresh=!hasRaw||matrix!==previousObject||!matrix.equals(previousRaw);
-    if(fresh){previousRaw.copy(matrix);previousObject=matrix;hasRaw=true;}
+    const fresh=sample ? sample.sequence!==sequence : !hasRaw||matrix!==previousObject||!matrix.equals(previousRaw);
+    if(fresh){previousRaw.copy(matrix);previousObject=matrix;hasRaw=true;sequence=sample?.sequence??sequence;}
     const unit=Math.max(1e-6,Math.abs(rawS.x));
     const distance=initialized?p.distanceTo(rawP)/unit:0,angle=initialized?q.angleTo(rawQ):0;
     if(initialized&&(distance>config.jumpWidths||angle>config.jumpRadians)){
@@ -30,18 +31,26 @@ export function createStableAnchor(THREE,scene,anchor) {
         if(fresh){pendingP.copy(rawP);pendingQ.copy(rawQ);pending=true;}
         host.visible=false;last=now;return;
       }
-      initialized=false;
+      initialized=false;acquired=0;
     }
     pending=false;
     if(!initialized){
       p.copy(rawP);q.copy(rawQ);scale.copy(rawS);readyAt=now+config.acquireMs;initialized=true;
+      acquireP.copy(rawP);acquireQ.copy(rawQ);acquired=1;
     }else{
       const dt=Math.max(0,Math.min(.05,(now-last)/1000));
       const motion=Math.min(1,Math.max(distance*5,angle*2));
       const blend=1-Math.exp(-(config.baseResponse+config.motionResponse*motion)*dt);
       p.lerp(rawP,blend);q.slerp(rawQ,blend);scale.copy(rawS);
+      if(acquired<config.acquireSamples&&fresh){
+        if(acquireP.distanceTo(rawP)/unit>config.acquireWidths||acquireQ.angleTo(rawQ)>config.acquireRadians){
+          acquired=1;readyAt=now+config.acquireMs;
+          p.copy(rawP);q.copy(rawQ);
+        }else acquired++;
+        acquireP.copy(rawP);acquireQ.copy(rawQ);
+      }
     }
-    last=now;host.matrix.compose(p,q,scale);host.matrixWorldNeedsUpdate=true;host.visible=now>=readyAt;
+    last=now;host.matrix.compose(p,q,scale);host.matrixWorldNeedsUpdate=true;host.visible=now>=readyAt&&acquired>=config.acquireSamples;
   }
   return {host,tick,reset};
 }

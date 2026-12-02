@@ -1,4 +1,5 @@
 import { clockFeedback } from './clock-state.js';
+import { tabletopScale } from './tabletop-placement.js';
 import { surrenderFeedback } from './surrender-state.js';
 import { liscFeedback,setLiscZone } from './lisc-state.js';
 import { roomState,setRoomValue,roomFeedback } from './umskal-study-state.js';
@@ -105,7 +106,8 @@ async function prepareModel(entry, s) {
   });
   model.position.set(-center.x, -bounds.min.y, -center.z);
   entry.normalized = new THREE.Group();
-  const fit = (s.mode === 'ar' ? entry.target.tabletop.size : VIEWER_ZOOM[entry.target.id]?.previewSize || 1.55) / Math.max(size.x, size.y, size.z);
+  const fit = s.mode === 'ar' ? tabletopScale(size,entry.target.tabletop) :
+    (VIEWER_ZOOM[entry.target.id]?.previewSize || 1.55) / Math.max(size.x, size.y, size.z);
   entry.normalized.scale.setScalar(fit);
   entry.previewHeight = size.y * fit;
   entry.normalized.add(model);
